@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-__title__ = "RoomWarning"
+__title__ = "Room Warning"
 __author__ = "JK_Sim"
 __doc__ = """Version = 1.2
 Date    = 03.11.2025

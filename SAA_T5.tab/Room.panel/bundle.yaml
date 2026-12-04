@@ -1,8 +1,0 @@
-layout:
-  - RoomNumber
-  - DoorMark
-  - RoomChangeLevel
-  - RoomTotalArea
-  - RoomToFloor
-  - RoomToCeiling
-  - DisableRoomTagLeader

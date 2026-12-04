@@ -1,0 +1,6 @@
+title: Rooms & Doors
+layout:
+  - RoomNumber
+  - DoorMark
+  - RoomTools
+  - Parameters

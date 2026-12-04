@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Update the SAA_T5 extension from GitHub, then reload pyRevit.
-The BIMGuard Template panel is not on GitHub: it comes from the BIM Config
-OneDrive shortcut and is refreshed by startup.py when pyRevit reloads."""
+BIMGuard (the old Template panel) is moving to the company SJTools extension:
+startup.py installs SJTools if it is missing and then removes the old copies."""
 __title__ = "Update\nSAA_T5"
 __context__ = "zero-doc"
 

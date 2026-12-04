@@ -3,3 +3,4 @@ layout:
   - TagAlign
   - DisableRoomTagLeader
   - UntaggedInView
+  - TagUntaggedInView

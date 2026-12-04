@@ -4,5 +4,6 @@ layout:
   - DuplicateSelectedViews
   - HideSimilarInLink
   - ViewportTitleAlign
+  - ReplaceViewport
   - CalloutToFix
   - CreatePrintSet

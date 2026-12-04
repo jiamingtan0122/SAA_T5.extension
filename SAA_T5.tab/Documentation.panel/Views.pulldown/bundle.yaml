@@ -3,5 +3,6 @@ layout:
   - ZoomSelected
   - DuplicateSelectedViews
   - HideSimilarInLink
+  - ViewportTitleAlign
   - CalloutToFix
   - CreatePrintSet

@@ -12,8 +12,9 @@
 #                                (Install_SJTools.bat never run, or its BIM
 #                                Config OneDrive shortcut is missing), it
 #                                opens lib\install_sjapps.bat straight away:
-#                                a window that guides the user through the
-#                                SJ Apps install. Once per day at most.
+#                                a window that installs SJ Apps while Revit
+#                                stays open (SJ Apps then shows at the next
+#                                Revit start). Once per day at most.
 #
 # SJTools arrives in two steps: Install_SJTools.bat puts Bootstrap.extension in
 # the pyRevit Extensions folder, and Bootstrap downloads SJ.extension (which
@@ -31,6 +32,9 @@ LOCAL_APPDATA = os.environ.get("LOCALAPPDATA") or os.environ.get("TEMP", ".")
 STATE_DIR = os.path.join(LOCAL_APPDATA, "vt_guard")
 GUIDE_BAT = os.path.join(LIB_DIR, "install_sjapps.bat")
 GUIDE_STAMP = os.path.join(LOCAL_APPDATA, "SAA_T5", "sjapps_prompted.txt")
+GUIDE_COPY = os.path.join(LOCAL_APPDATA, "SAA_T5", "install_sjapps.bat")
+GUIDE_LOCK = os.path.join(LOCAL_APPDATA, "SAA_T5", "sjapps_install.lock")   # same path as in the .bat
+GUIDE_LOCK_MAX_AGE = 30 * 60        # an older lock was left by a window that was closed
 # release paths -> paths in this extension (first match wins)
 PATH_MAP = [
     ("SJ.tab/BIMGuard.panel/", "SAA_T5.tab/Template.panel/"),
@@ -191,7 +195,7 @@ def cleanup_old_guard():
 
 
 # ---------------------------------------------------------------------------
-# SJ Apps is not installed: open the guided installer window now
+# SJ Apps is not installed: install it now, in its own window
 # ---------------------------------------------------------------------------
 def open_sjapps_installer():
     """Open lib\\install_sjapps.bat in its own window. Returns a short status
@@ -202,6 +206,13 @@ def open_sjapps_installer():
         return "lib\\install_sjapps.bat missing"
     if os.environ.get("SJ_UNATTENDED_JOB"):
         return "Unattended Revit run - the SJ Apps installer was not opened"
+    try:
+        if os.path.isdir(GUIDE_LOCK):
+            if time.time() - os.path.getmtime(GUIDE_LOCK) < GUIDE_LOCK_MAX_AGE:
+                return "An SJ Apps installer window is already open"
+            os.rmdir(GUIDE_LOCK)
+    except Exception:
+        pass
     today = time.strftime("%Y-%m-%d")
     try:
         with open(GUIDE_STAMP) as f:
@@ -217,18 +228,26 @@ def open_sjapps_installer():
             f.write(today)
     except Exception:
         pass
+    # run a copy: the company installer may move this extension folder away
+    # while the .bat inside it is still running
+    bat = GUIDE_BAT
+    try:
+        shutil.copyfile(GUIDE_BAT, GUIDE_COPY)
+        bat = GUIDE_COPY
+    except Exception:
+        pass
     try:
         import clr
         clr.AddReference("System")
         from System.Diagnostics import Process, ProcessStartInfo
-        psi = ProcessStartInfo("cmd.exe", '/c ""{}""'.format(GUIDE_BAT))
+        psi = ProcessStartInfo("cmd.exe", '/c ""{}""'.format(bat))
         psi.UseShellExecute = True      # its own console window
         Process.Start(psi)
     except ImportError:
         import subprocess
-        subprocess.Popen('cmd.exe /c ""{}""'.format(GUIDE_BAT),
+        subprocess.Popen('cmd.exe /c ""{}""'.format(bat),
                          creationflags=0x00000010)      # CREATE_NEW_CONSOLE
-    return "The SJ Apps installer window was opened"
+    return "The SJ Apps installer window was opened (installs with Revit open)"
 
 
 # ---------------------------------------------------------------------------

@@ -87,20 +87,46 @@ def sj_apps_missing():
 
 
 def sj_apps_note():
-    """Text to add to the message when SJ Apps is missing. Also opens the
-    SJ Apps installer window (lib\\install_sjapps.bat) straight away."""
+    """Text to add to the message when SJ Apps is missing. Also starts the
+    SJ Apps install straight away, in its own window (Revit stays open)."""
     try:
         if not sj_apps_missing():
             return ""
         guide = os.path.join(ROOT, "lib", "install_sjapps.bat")
         if not os.path.isfile(guide):
             return ""
+        work = os.path.join(os.environ.get("LOCALAPPDATA")
+                            or os.environ.get("TEMP", "."), "SAA_T5")
+        try:
+            import time
+            import shutil
+            lock = os.path.join(work, "sjapps_install.lock")
+            if os.path.isdir(lock):
+                if time.time() - os.path.getmtime(lock) < 30 * 60:
+                    return ("\n\nSJ Apps (the company tools, SJ tab) is NOT "
+                            "installed on this PC.\nIts installer window is "
+                            "already open - check your taskbar.")
+                os.rmdir(lock)      # left behind by a window that was closed
+            if not os.path.isdir(work):
+                os.makedirs(work)
+            # startup.py opens the same window once a day: not again today
+            with open(os.path.join(work, "sjapps_prompted.txt"), "w") as f:
+                f.write(time.strftime("%Y-%m-%d"))
+            # run a copy: the company installer may move this extension
+            # folder away while the .bat inside it is still running
+            copy = os.path.join(work, "install_sjapps.bat")
+            shutil.copyfile(guide, copy)
+            guide = copy
+        except Exception:
+            pass
         psi = ProcessStartInfo("cmd.exe", '/c ""{}""'.format(guide))
         psi.UseShellExecute = True      # its own console window
         Process.Start(psi)
         return ("\n\nSJ Apps (the company tools, SJ tab) is NOT installed on "
-                "this PC.\nAn installer window has just opened - follow it. "
-                "It will ask you to close Revit, so save your work first.")
+                "this PC.\nIt is being installed now in a separate window - "
+                "Revit can stay open. If your browser opens the BIM Config "
+                "folder, click 'Add shortcut to My files'.\nThe SJ tab "
+                "appears the next time you start Revit.")
     except Exception:
         return ""
 

@@ -2,3 +2,4 @@ title: Room Tools
 layout:
   - RoomChangeLevel
   - RoomTotalArea
+  - FixAreaBoundary

@@ -8,10 +8,12 @@
 #                                lib\vt_*.py, lib\vt_features).
 #   SJ.extension is missing   -> SAA_T5 keeps running the guard exactly as
 #                                before (synced from the BIM Config release
-#                                folder). If Install_SJTools.bat was never run
-#                                on this PC (no Bootstrap.extension), it starts
-#                                lib\sjtools_waiter.bat, which runs that
-#                                installer as soon as Revit is closed.
+#                                folder). If SJ Apps cannot arrive by itself
+#                                (Install_SJTools.bat never run, or its BIM
+#                                Config OneDrive shortcut is missing), it
+#                                opens lib\install_sjapps.bat straight away:
+#                                a window that guides the user through the
+#                                SJ Apps install. Once per day at most.
 #
 # SJTools arrives in two steps: Install_SJTools.bat puts Bootstrap.extension in
 # the pyRevit Extensions folder, and Bootstrap downloads SJ.extension (which
@@ -27,9 +29,8 @@ EXT_DIR = os.path.dirname(os.path.abspath(__file__))
 LIB_DIR = os.path.join(EXT_DIR, "lib")
 LOCAL_APPDATA = os.environ.get("LOCALAPPDATA") or os.environ.get("TEMP", ".")
 STATE_DIR = os.path.join(LOCAL_APPDATA, "vt_guard")
-WAITER_BAT = os.path.join(LIB_DIR, "sjtools_waiter.bat")
-WAITER_LOCK = os.path.join(LOCAL_APPDATA, "SAA_T5", "sjtools_wait.lock")   # same path as in the .bat
-WAITER_LOCK_MAX_AGE = 12 * 3600      # a lock older than this was left by a killed waiter
+GUIDE_BAT = os.path.join(LIB_DIR, "install_sjapps.bat")
+GUIDE_STAMP = os.path.join(LOCAL_APPDATA, "SAA_T5", "sjapps_prompted.txt")
 # release paths -> paths in this extension (first match wins)
 PATH_MAP = [
     ("SJ.tab/BIMGuard.panel/", "SAA_T5.tab/Template.panel/"),
@@ -93,6 +94,26 @@ def bootstrap_installed():
     here, and that one downloads SJ.extension at the next Revit start."""
     for root in _extension_roots():
         if os.path.isfile(os.path.join(root, "Bootstrap.extension", "bootstrap.json")):
+            return True
+    return False
+
+
+def sj_source_ready():
+    """True if the SJTools bootstrap on this PC can reach the folder it
+    installs and updates SJ.extension from: the "BIM Config" OneDrive shortcut
+    named in bootstrap.json. False when the installer was never run, or the
+    shortcut is missing (then SJ.extension never arrives)."""
+    for root in _extension_roots():
+        path = os.path.join(root, "Bootstrap.extension", "bootstrap.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path) as f:
+                config_dir = json.load(f).get("config_path") or ""
+        except Exception:
+            config_dir = ""
+        if config_dir and os.path.isfile(
+                os.path.join(config_dir, "Release", "version.json")):
             return True
     return False
 
@@ -170,32 +191,44 @@ def cleanup_old_guard():
 
 
 # ---------------------------------------------------------------------------
-# SJTools is not installed: install it when Revit is closed
+# SJ Apps is not installed: open the guided installer window now
 # ---------------------------------------------------------------------------
-def start_sjtools_waiter():
-    """Start lib\\sjtools_waiter.bat hidden. Returns a short status text."""
-    if not os.path.isfile(WAITER_BAT):
-        return "lib\\sjtools_waiter.bat missing"
+def open_sjapps_installer():
+    """Open lib\\install_sjapps.bat in its own window. Returns a short status
+    text. Not while Revit runs unattended (nobody there to answer it), and at
+    most once per day, so a user who is off the network is not nagged at every
+    reload."""
+    if not os.path.isfile(GUIDE_BAT):
+        return "lib\\install_sjapps.bat missing"
+    if os.environ.get("SJ_UNATTENDED_JOB"):
+        return "Unattended Revit run - the SJ Apps installer was not opened"
+    today = time.strftime("%Y-%m-%d")
     try:
-        if os.path.isdir(WAITER_LOCK):
-            if time.time() - os.path.getmtime(WAITER_LOCK) < WAITER_LOCK_MAX_AGE:
-                return "SJTools installer is already waiting for Revit to close"
-            os.rmdir(WAITER_LOCK)
+        with open(GUIDE_STAMP) as f:
+            if f.read().strip() == today:
+                return "The SJ Apps installer was already opened today"
+    except Exception:
+        pass
+    try:
+        folder = os.path.dirname(GUIDE_STAMP)
+        if not os.path.isdir(folder):
+            os.makedirs(folder)
+        with open(GUIDE_STAMP, "w") as f:
+            f.write(today)
     except Exception:
         pass
     try:
         import clr
         clr.AddReference("System")
         from System.Diagnostics import Process, ProcessStartInfo
-        psi = ProcessStartInfo("cmd.exe", '/c ""{}""'.format(WAITER_BAT))
-        psi.UseShellExecute = False
-        psi.CreateNoWindow = True
+        psi = ProcessStartInfo("cmd.exe", '/c ""{}""'.format(GUIDE_BAT))
+        psi.UseShellExecute = True      # its own console window
         Process.Start(psi)
     except ImportError:
         import subprocess
-        subprocess.Popen('cmd.exe /c ""{}""'.format(WAITER_BAT),
-                         creationflags=0x08000000)      # CREATE_NO_WINDOW
-    return "SJTools will be installed when Revit is closed"
+        subprocess.Popen('cmd.exe /c ""{}""'.format(GUIDE_BAT),
+                         creationflags=0x00000010)      # CREATE_NEW_CONSOLE
+    return "The SJ Apps installer window was opened"
 
 
 # ---------------------------------------------------------------------------
@@ -343,14 +376,19 @@ else:
     if OTHER_GUARD:
         _note = ("SJTools was installed during this Revit session ({}) and is not "
                  "loaded yet. SAA_T5 hands over at the next Revit start.".format(OTHER_GUARD))
-    elif bootstrap_installed():
-        _note = ("The SJTools installer has been run (Bootstrap.extension found). "
-                 "Waiting for it to download SJ.extension.")
+    elif sj_source_ready():
+        _note = ("The SJTools installer has been run and its BIM Config folder "
+                 "is on this PC. Waiting for it to download SJ.extension.")
     else:
+        if bootstrap_installed():
+            _why = ("SJ Apps bootstrap found, but its BIM Config OneDrive "
+                    "shortcut is missing. ")
+        else:
+            _why = "SJ Apps not installed. "
         try:
-            _note = "SJTools not found. " + start_sjtools_waiter()
+            _note = _why + open_sjapps_installer()
         except Exception:
-            _note = "could not start the SJTools installer: " + traceback.format_exc()
+            _note = _why + "Could not open the installer: " + traceback.format_exc()
     _state("saa_t5_guard_mode.txt",
            "{} - SAA_T5 runs its own BIMGuard copy. {}".format(stamp, _note))
 

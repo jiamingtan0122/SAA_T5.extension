@@ -65,6 +65,46 @@ if not GIT:
                 "Run 'Install SAA_T5.bat' from the SAA_T5 Installer folder once.",
                 title="Update SAA_T5", exitscript=True)
 
+def sj_apps_missing():
+    """True if SJ Apps (SJ.extension) is not on this PC and cannot arrive by
+    itself: the company installer was never run, or its BIM Config OneDrive
+    shortcut is missing."""
+    ext_dir = os.path.dirname(ROOT)
+    if os.path.isdir(os.path.join(ext_dir, "SJ.extension", "SJ.tab")):
+        return False
+    try:
+        import json
+        with open(os.path.join(ext_dir, "Bootstrap.extension",
+                               "bootstrap.json")) as f:
+            config_dir = json.load(f).get("config_path") or ""
+        if config_dir and os.path.isfile(
+                os.path.join(config_dir, "Release", "version.json")):
+            # installer already run: SJ Apps downloads at the next Revit start
+            return False
+    except Exception:
+        pass
+    return True
+
+
+def sj_apps_note():
+    """Text to add to the message when SJ Apps is missing. Also opens the
+    SJ Apps installer window (lib\\install_sjapps.bat) straight away."""
+    try:
+        if not sj_apps_missing():
+            return ""
+        guide = os.path.join(ROOT, "lib", "install_sjapps.bat")
+        if not os.path.isfile(guide):
+            return ""
+        psi = ProcessStartInfo("cmd.exe", '/c ""{}""'.format(guide))
+        psi.UseShellExecute = True      # its own console window
+        Process.Start(psi)
+        return ("\n\nSJ Apps (the company tools, SJ tab) is NOT installed on "
+                "this PC.\nAn installer window has just opened - follow it. "
+                "It will ask you to close Revit, so save your work first.")
+    except Exception:
+        return ""
+
+
 git("remote", "set-url", "origin", REPO_URL)
 UNPUSHED = git("rev-list", "HEAD", "--not", "--remotes")[1]
 code, out = git("fetch", "origin", BRANCH)
@@ -74,7 +114,8 @@ if code != 0:
 local = git("rev-parse", "HEAD")[1]
 remote = git("rev-parse", "origin/" + BRANCH)[1]
 if local == remote:
-    forms.alert("SAA_T5 is already up to date.", title="Update SAA_T5", exitscript=True)
+    forms.alert("SAA_T5 is already up to date." + sj_apps_note(),
+                title="Update SAA_T5", exitscript=True)
 
 # commits made on this PC and not on GitHub would be lost by the update
 # (checked against what GitHub had before this fetch, so a history rewrite on
@@ -100,7 +141,7 @@ if code != 0:
     forms.alert("Update failed:\n\n" + out, title="Update SAA_T5", exitscript=True)
 
 log = git("log", "-n", "10", "--format=- %s", "{}..{}".format(local, remote))[1]
-msg = "SAA_T5 updated.\n\n" + (log or out)
+msg = "SAA_T5 updated.\n\n" + (log or out) + sj_apps_note()
 if forms.alert(msg + "\n\nReload pyRevit now to use it?", title="Update SAA_T5",
                yes=True, no=True):
     from pyrevit.loader import sessionmgr

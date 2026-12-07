@@ -440,10 +440,20 @@ def _run_hidden(bat_name, argument=None):
         os.makedirs(work)
     copy = os.path.join(work, bat_name)
     try:
-        shutil.copyfile(source, copy)
+        # never rewrite a copy that is already identical: a helper may be
+        # running from it, and cmd reads a .bat from disk as it goes
+        with open(source, "rb") as f:
+            wanted = f.read()
+        current = None
+        if os.path.isfile(copy):
+            with open(copy, "rb") as f:
+                current = f.read()
+        if current != wanted:
+            with open(copy, "wb") as f:
+                f.write(wanted)
     except Exception:
         if not os.path.isfile(copy):
-            return      # in use by a running helper and no earlier copy
+            return
     if argument:
         args = '/c ""{}" "{}""'.format(copy, argument)
     else:
@@ -499,6 +509,10 @@ def start_auto_update():
                 shutil.rmtree(lock, True)
     except Exception:
         pass
+    if os.path.isdir(lock):
+        # a helper from another Revit window is already waiting; it updates
+        # once every Revit is closed. Do not touch the file it runs from.
+        return
     _run_hidden("background.bat", EXT_DIR)
 
 

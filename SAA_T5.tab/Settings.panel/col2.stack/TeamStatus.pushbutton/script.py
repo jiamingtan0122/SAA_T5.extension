@@ -31,6 +31,8 @@ How-to:
 _____________________________________________________________________
 """
 
+import os
+
 from pyrevit import forms, script
 
 import saa_team
@@ -58,16 +60,85 @@ my_id, my_date = saa_team.version_info()
 # and every Update SAA_T5); fall back to this PC's own version
 latest_id = saa_team.github_commit()[:7] or my_id
 
+
+
+def find_git():
+    for folder in os.environ.get("PATH", "").split(os.pathsep):
+        for name in ("git.exe", "git"):
+            exe = os.path.join(folder.strip('"'), name)
+            if os.path.isfile(exe):
+                return exe
+    for base in (os.environ.get("ProgramFiles", ""),
+                 os.environ.get("ProgramW6432", "")):
+        exe = os.path.join(base, "Git", "cmd", "git.exe")
+        if base and os.path.isfile(exe):
+            return exe
+    return None
+
+
+GIT = find_git()
+
+
+def is_ancestor(older, newer):
+    """True / False if git can tell that 'older' comes before 'newer',
+    None if it cannot (git missing, or a version this PC has not seen)."""
+    if not GIT or not older or not newer:
+        return None
+    args = ["-C", saa_team.EXT_DIR, "merge-base", "--is-ancestor",
+            older, newer]
+    try:
+        try:
+            import clr
+            clr.AddReference("System")
+            from System.Diagnostics import Process, ProcessStartInfo
+            psi = ProcessStartInfo(
+                GIT, " ".join('"{}"'.format(a) for a in args))
+            psi.UseShellExecute = False
+            psi.CreateNoWindow = True
+            psi.RedirectStandardError = True
+            proc = Process.Start(psi)
+            proc.StandardError.ReadToEnd()
+            proc.WaitForExit()
+            code = proc.ExitCode
+        except ImportError:
+            import subprocess
+            code = subprocess.call([GIT] + args, stderr=subprocess.PIPE)
+    except Exception:
+        return None
+    if code == 0:
+        return True
+    if code == 1:
+        return False
+    return None
+
+
+states = {}
+
+
+def state_of(their_id):
+    """'Latest', 'OLDER', 'Newer' or '?' compared with the latest version
+    this PC knows about."""
+    if their_id not in states:
+        if their_id and their_id == latest_id:
+            states[their_id] = "Latest"
+        elif is_ancestor(their_id, latest_id):
+            states[their_id] = "OLDER"
+        elif is_ancestor(latest_id, their_id) or (their_id and GIT):
+            # ahead of what this PC has seen from GitHub
+            states[their_id] = "Newer"
+        else:
+            states[their_id] = "?"
+    return states[their_id]
+
+
 rows = []
 behind = 0
 no_sj = 0
 for r in records:
     date = r.get("saa_t5_date", "")
     their_id = r.get("saa_t5_id", "")
-    if their_id and their_id == latest_id:
-        state = "Latest"
-    else:
-        state = "OLDER"
+    state = state_of(their_id)
+    if state == "OLDER":
         behind += 1
     sj = r.get("sj_apps", "")
     if not sj:
@@ -87,8 +158,10 @@ for r in records:
 output.set_title(TITLE)
 output.print_md("**{} PC(s) checked in** | {} on an older SAA_T5 | "
                 "{} without SJ Apps".format(len(rows), behind, no_sj))
-output.print_md("Latest SAA_T5 version: ID {}. This PC: {} (ID {}). A PC shows "
-                "its new version only after its next Revit start.".format(
+output.print_md("Latest SAA_T5 version this PC knows: ID {}. This PC: {} "
+                "(ID {}). A PC shows its new version only after its next "
+                "Revit start. 'Newer' = ahead of what this PC has seen; "
+                "update this PC.".format(
                     latest_id or "?", my_date or "?", my_id or "?"))
 
 output.print_table(

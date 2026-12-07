@@ -2,3 +2,5 @@ title: Rename
 layout:
   - FindReplaceViews
   - FindReplaceSheets
+  - FindReplaceTextNotes
+  - FindReplaceRoomNames

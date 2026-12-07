@@ -374,6 +374,47 @@ def sync_guard_from_release():
 
 
 # ---------------------------------------------------------------------------
+# After an update: one small Windows notification that there is something new
+# (once per WHATSNEW.md entry; never a dialog, never in unattended runs)
+# ---------------------------------------------------------------------------
+def notify_whats_new():
+    if os.environ.get("SJ_UNATTENDED_JOB"):
+        return
+    try:
+        import re
+        with open(os.path.join(EXT_DIR, "WHATSNEW.md")) as f:
+            dates = re.findall(r"(?m)^##\s+(\d{4}-\d{2}-\d{2})\s*$", f.read())
+        if not dates:
+            return
+        newest = max(dates)
+        folder = os.path.join(LOCAL_APPDATA, "SAA_T5")
+        seen = ""
+        for name in ("whatsnew_seen.txt", "whatsnew_notified.txt"):
+            try:
+                with open(os.path.join(folder, name)) as f:
+                    seen = max(seen, f.read().strip())
+            except Exception:
+                pass
+        if newest <= seen:
+            return
+        if not os.path.isdir(folder):
+            os.makedirs(folder)
+        with open(os.path.join(folder, "whatsnew_notified.txt"), "w") as f:
+            f.write(newest)
+        from pyrevit import forms
+        forms.toast("New buttons, and some buttons have moved. "
+                    "See SAA_T5 tab > Settings > What's New.",
+                    title="SAA_T5 was updated")
+    except Exception:
+        pass
+
+
+try:
+    notify_whats_new()
+except Exception:
+    pass
+
+# ---------------------------------------------------------------------------
 stamp = time.strftime("%Y-%m-%d %H:%M:%S")
 _main = os.path.join(LIB_DIR, "vt_guard_main.py")
 try:

@@ -2,7 +2,10 @@ title: Views
 layout:
   - ZoomSelected
   - DuplicateSelectedViews
+  - DuplicateSheetWithViews
+  - ViewsByRoom
   - HideSimilarInLink
+  - CopyFiltersBetweenViews
   - ViewportTitleAlign
   - ReplaceViewport
   - CalloutToFix

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Update the SAA_T5 extension from GitHub, then reload pyRevit.
-BIMGuard (the old Template panel) is moving to the company SJTools extension:
-startup.py installs SJTools if it is missing and then removes the old copies."""
+After an update it lists what is new since this PC's last update (taken
+from WHATSNEW.md). If SJ Apps is missing it is installed as well."""
 __title__ = "Update\nSAA_T5"
 __context__ = "zero-doc"
 
@@ -131,6 +131,58 @@ def sj_apps_note():
         return ""
 
 
+def whats_new_text():
+    """What is new since this PC's last update, read from the WHATSNEW.md
+    that the update just brought in. '' if there is nothing to show."""
+    try:
+        import io
+        import re
+        path = os.path.join(ROOT, "WHATSNEW.md")
+        seen_path = os.path.join(os.environ.get("LOCALAPPDATA")
+                                 or os.environ.get("TEMP", "."),
+                                 "SAA_T5", "whatsnew_seen.txt")
+        with io.open(path, "r", encoding="utf-8") as f:
+            lines = f.read().replace("\r", "").split("\n")
+        seen = ""
+        if os.path.isfile(seen_path):
+            with open(seen_path) as f:
+                seen = f.read().strip()
+        heading = re.compile(r"^##\s+(\d{4}-\d{2}-\d{2})\s*$")
+        text = []
+        newest = ""
+        show = False
+        for line in lines:
+            m = heading.match(line)
+            if m:
+                date = m.group(1)
+                newest = max(newest, date)
+                # only the days this PC has not been shown yet
+                show = date > seen
+                if show:
+                    if text:
+                        text.append("")
+                    text.append(date)
+                continue
+            if show:
+                text.append(line.rstrip())
+        while text and not text[-1].strip():
+            text.pop()
+        if not text:
+            return ""
+        if len(text) > 26:
+            text = text[:26] + ["...",
+                                "(the full list: Settings > What's New)"]
+        if newest:
+            folder = os.path.dirname(seen_path)
+            if not os.path.isdir(folder):
+                os.makedirs(folder)
+            with open(seen_path, "w") as f:
+                f.write(newest)
+        return "\n".join(text)
+    except Exception:
+        return ""
+
+
 git("remote", "set-url", "origin", REPO_URL)
 UNPUSHED = git("rev-list", "HEAD", "--not", "--remotes")[1]
 code, out = git("fetch", "origin", BRANCH)
@@ -166,8 +218,15 @@ code, out = git("reset", "--hard", "origin/" + BRANCH)
 if code != 0:
     forms.alert("Update failed:\n\n" + out, title="Update SAA_T5", exitscript=True)
 
-log = git("log", "-n", "10", "--format=- %s", "{}..{}".format(local, remote))[1]
-msg = "SAA_T5 updated.\n\n" + (log or out) + sj_apps_note()
+# what is new for this user (falls back to the list of GitHub changes)
+news = whats_new_text()
+if news:
+    msg = "SAA_T5 updated. What's new:\n\n" + news
+else:
+    log = git("log", "-n", "10", "--format=- %s",
+              "{}..{}".format(local, remote))[1]
+    msg = "SAA_T5 updated.\n\n" + (log or out)
+msg += sj_apps_note()
 if forms.alert(msg + "\n\nReload pyRevit now to use it?", title="Update SAA_T5",
                yes=True, no=True):
     from pyrevit.loader import sessionmgr

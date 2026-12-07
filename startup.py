@@ -414,6 +414,88 @@ try:
 except Exception:
     pass
 
+
+# ---------------------------------------------------------------------------
+# Background helper (lib\background.bat), started hidden once per Revit
+# session. Revit never waits for it, and nothing here uses the network from
+# inside Revit:
+#   - check-in: the helper copies this PC's small record to the shared
+#     "SAA_T5 Users" folder, only if the office network can be reached
+#     (see lib\saa_team.py). Off the network / VPN it is skipped.
+#   - auto-update: once Revit is closed, the helper brings this folder up to
+#     date from GitHub, so the next Revit start loads the new version.
+# ---------------------------------------------------------------------------
+def start_background_helper():
+    if os.environ.get("SJ_UNATTENDED_JOB"):
+        return
+    bat = os.path.join(LIB_DIR, "background.bat")
+    if not os.path.isfile(bat):
+        return
+    try:
+        import clr
+        clr.AddReference("System")
+        from System import AppDomain
+        from System.Diagnostics import Process, ProcessStartInfo
+    except ImportError:
+        return
+    key = "SAA_T5.BackgroundHelper.Started"
+    if AppDomain.CurrentDomain.GetData(key):
+        return      # pyRevit reload: this session's helper is already running
+    AppDomain.CurrentDomain.SetData(key, True)
+
+    work = os.path.join(LOCAL_APPDATA, "SAA_T5")
+    if not os.path.isdir(work):
+        os.makedirs(work)
+
+    # this PC's record, written on this PC only (the helper copies it)
+    try:
+        import sys
+        if LIB_DIR not in sys.path:
+            sys.path.append(LIB_DIR)
+        import saa_team
+        revit_version = pyrevit_version = ""
+        try:
+            from pyrevit import HOST_APP
+            revit_version = HOST_APP.version
+        except Exception:
+            pass
+        try:
+            from pyrevit.versionmgr import get_pyrevit_version
+            pyrevit_version = get_pyrevit_version().get_formatted()
+        except Exception:
+            pass
+        saa_team.write_local_record(revit_version, pyrevit_version)
+    except Exception:
+        pass
+
+    # a lock not touched for 5 minutes was left by a helper that was killed
+    # (PC switched off); a running helper touches it every few seconds
+    lock = os.path.join(work, "background.lock")
+    try:
+        if os.path.isdir(lock):
+            newest = os.path.getmtime(lock)
+            alive = os.path.join(lock, "alive.txt")
+            if os.path.isfile(alive):
+                newest = max(newest, os.path.getmtime(alive))
+            if time.time() - newest > 300:
+                shutil.rmtree(lock, True)
+    except Exception:
+        pass
+
+    # run a copy, so that updating this folder never rewrites the running file
+    copy = os.path.join(work, "background.bat")
+    shutil.copyfile(bat, copy)
+    psi = ProcessStartInfo("cmd.exe", '/c ""{}" "{}""'.format(copy, EXT_DIR))
+    psi.UseShellExecute = False
+    psi.CreateNoWindow = True
+    Process.Start(psi)
+
+
+try:
+    start_background_helper()
+except Exception:
+    pass
+
 # ---------------------------------------------------------------------------
 stamp = time.strftime("%Y-%m-%d %H:%M:%S")
 _main = os.path.join(LIB_DIR, "vt_guard_main.py")

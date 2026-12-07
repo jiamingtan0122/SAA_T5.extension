@@ -1,5 +1,8 @@
 # -*- coding: utf-8 -*-
-"""Update the SAA_T5 extension from GitHub, then reload pyRevit.
+"""Update the SAA_T5 extension from GitHub now, then reload pyRevit.
+SAA_T5 also updates by itself in the background each time Revit is closed
+(the next Revit start loads the new version), so this button is only needed
+to get an update straight away.
 After an update it lists what is new since this PC's last update (taken
 from WHATSNEW.md). If SJ Apps is missing it is installed as well."""
 __title__ = "Update\nSAA_T5"

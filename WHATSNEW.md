@@ -7,6 +7,14 @@ changed since a user's last update.
 ## 2026-12-07
 
 Settings
+- NEW Auto-update: SAA_T5 now updates by itself in the background each time
+  you close Revit, so the next Revit start has the latest version. Nothing
+  to click. Update SAA_T5 still works if you want an update straight away.
+- NEW Team Status: lists everyone with SAA_T5, their version and their
+  SJ Apps version. After Revit starts, SAA_T5 copies one small file per user
+  and PC (login name, PC name, versions - nothing about models) to the
+  shared "SAA_T5 Users" folder beside the installer. It runs in the
+  background and is skipped when you are off the office network / VPN.
 - NEW Check Setup: one click shows the SAA_T5 version, whether SJ Apps is
   installed, whether the BIM Config OneDrive shortcut is there, and how many
   view templates BIMGuard protects in the open model. Send this to the BIM

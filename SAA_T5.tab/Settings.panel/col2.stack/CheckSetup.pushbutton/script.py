@@ -9,7 +9,8 @@ Description:
 
 One-click health check of this PC's T5 tools. Shows:
 
-- SAA_T5: version (date + ID) and whether it is the latest.
+- SAA_T5: version (date + ID), whether it is the latest, and whether
+  auto-update and the team check-in are working.
 - SJ Apps: installed or not, its version, and whether it can update.
 - BIM Config: whether the OneDrive shortcut SJ Apps needs is there.
 - BIMGuard: who runs the template protection, and how many view
@@ -190,6 +191,35 @@ else:
         add("SAA_T5", "Local edits", CHECK,
             "{} file(s) changed on this PC. Update SAA_T5 will replace "
             "them.".format(len(changed.splitlines())))
+
+# ------------------------------------- SAA_T5 UPDATES + CHECK-IN
+auto_log = read_text(os.path.join(LOCAL_APPDATA, "SAA_T5", "auto_update.txt"))
+if os.path.isfile(os.path.join(LOCAL_APPDATA, "SAA_T5", "no_auto_update.txt")):
+    add("SAA_T5", "Auto-update", CHECK,
+        "Switched off on this PC (no_auto_update.txt). Use Update SAA_T5.")
+elif not auto_log:
+    add("SAA_T5", "Auto-update", CHECK,
+        "Has not run yet. It runs in the background after Revit is closed.")
+elif ("could not" in auto_log or "not installed" in auto_log):
+    add("SAA_T5", "Auto-update", CHECK, "Last run: " + auto_log[:200])
+else:
+    add("SAA_T5", "Auto-update", OK, "Last run: " + auto_log[:200])
+
+try:
+    import saa_team
+    note = saa_team.last_status()
+    if "checked in to" in note:
+        add("SAA_T5", "Check-in", OK, note[:200])
+    elif "skipped" in note:
+        add("SAA_T5", "Check-in", OK,
+            note[:200] + " (normal off the office network / VPN)")
+    elif note:
+        add("SAA_T5", "Check-in", CHECK, note[:200])
+    else:
+        add("SAA_T5", "Check-in", CHECK,
+            "Not yet. It happens in the background after Revit starts.")
+except Exception:
+    pass
 
 # ------------------------------------- SJ APPS
 boot = read_json(os.path.join(EXT_DIR, "Bootstrap.extension",

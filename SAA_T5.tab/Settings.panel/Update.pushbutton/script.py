@@ -131,6 +131,40 @@ def sj_apps_note():
         return ""
 
 
+def sj_apps_update_waiting():
+    """True if SJ Apps has a newer version waiting to be installed. Its
+    bootstrap installs it at the next pyRevit load by replacing the whole
+    SJ.extension folder, which breaks a reload that is already running."""
+    try:
+        import io
+        import json
+        ext_dir = os.path.dirname(ROOT)
+        marker = os.path.join(ext_dir, "SJ.extension", ".sjtools_managed")
+        if not os.path.isfile(marker):
+            # not installed, or someone's own copy: the bootstrap leaves it
+            return False
+        with open(marker) as f:
+            installed = f.read().strip()
+        with open(os.path.join(ext_dir, "Bootstrap.extension",
+                               "bootstrap.json")) as f:
+            boot = json.load(f)
+        if boot.get("mode") == "dev":
+            return False
+        rel_dir = os.path.join(boot.get("config_path") or "", "Release")
+        channel = boot.get("channel") or "stable"
+        paths = [os.path.join(rel_dir, "version.json")]
+        if channel != "stable":
+            paths.insert(0, os.path.join(rel_dir, channel, "version.json"))
+        for path in paths:
+            if os.path.isfile(path):
+                with io.open(path, "r", encoding="utf-8-sig") as f:
+                    latest = str(json.load(f).get("version") or "").strip()
+                return bool(latest) and latest != installed
+    except Exception:
+        pass
+    return False
+
+
 def whats_new_text():
     """What is new since this PC's last update, read from the WHATSNEW.md
     that the update just brought in. '' if there is nothing to show."""
@@ -227,7 +261,24 @@ else:
               "{}..{}".format(local, remote))[1]
     msg = "SAA_T5 updated.\n\n" + (log or out)
 msg += sj_apps_note()
+
+RESTART_NOTE = ("SAA_T5 is updated on this PC, but pyRevit could not reload "
+                "right now.\n\nPlease RESTART REVIT to finish - save your "
+                "work first.")
+
+if sj_apps_update_waiting():
+    # SJ Apps would replace its own folder during a reload, and pyRevit then
+    # stops half-way with "Could not find a part of the path ...SJ.extension"
+    forms.alert(msg + "\n\nSJ Apps also has a new version waiting, and it "
+                "can only be installed when Revit starts.\n\nPlease RESTART "
+                "REVIT to load both - save your work first.",
+                title="Update SAA_T5", exitscript=True)
+
 if forms.alert(msg + "\n\nReload pyRevit now to use it?", title="Update SAA_T5",
                yes=True, no=True):
     from pyrevit.loader import sessionmgr
-    sessionmgr.reload_pyrevit()
+    try:
+        sessionmgr.reload_pyrevit()
+    except Exception:
+        # an extension folder changed while pyRevit was reloading
+        forms.alert(RESTART_NOTE, title="Update SAA_T5", warn_icon=True)

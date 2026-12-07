@@ -31,6 +31,11 @@ Documentation > Views
 - NEW Copy Filters Between Views: copies view filters and their overrides
   from one view or template to others.
 
+Fixes
+- Update SAA_T5 no longer stops with a red error window ("Could not find a
+  part of the path ...SJ.extension") when SJ Apps has an update waiting. It
+  now asks you to restart Revit instead.
+
 Other
 - Long button descriptions (hover text) were shortened, e.g. the IN1 IN3
   buttons. The full notes are still in each button's script.

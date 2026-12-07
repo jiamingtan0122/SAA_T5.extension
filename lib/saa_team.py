@@ -6,7 +6,7 @@ one small file on THIS PC (no network access, so Revit never waits):
 
     %LOCALAPPDATA%\\SAA_T5\\checkin\\<user>_<pc>.json
 
-The hidden helper lib\\background.bat then copies it to the shared folder
+The hidden helper lib\\checkin.bat then copies it to the shared folder
 TEAM_DIRS - in the background, and only if that folder can be reached. Off
 the office network / VPN it is simply skipped.
 
@@ -33,7 +33,7 @@ import time
 
 # Shared folder every T5 user can write to. The network path is tried first
 # (works without a mapped S: drive); the S: path is the fallback.
-# The same two paths are in lib\background.bat.
+# The same two paths are in lib\checkin.bat.
 TEAM_DIRS = [
     r"\\sjgroup.local\BUShared\SAA_Temp\SG_Projs3\S19003T5AB - Terminal 5AB"
     r"\06 BIM\07-RESOURCES\BIM Standards & Guidelines\SAA_T5 Users",

@@ -1,35 +1,23 @@
 @echo off
-REM SAA_T5 background helper. Started HIDDEN by startup.py once per Revit
-REM session. Revit never waits for it, and it never touches the Revit that
-REM is running.
+REM SAA_T5 auto-update. Started HIDDEN by startup.py once per Revit session.
+REM Revit never waits for it, and it never touches the Revit that is running.
 REM
-REM   1. Check-in: copies this PC's small record file to the shared
-REM      "SAA_T5 Users" folder - only if that folder can be reached. Off the
-REM      office network / VPN this step is skipped.
+REM It waits until every Revit is CLOSED, then brings the SAA_T5 folder up to
+REM date from GitHub. The next Revit start loads the new version. Files
+REM changed on this PC are never overwritten: if the update would touch them
+REM it is left for the Update SAA_T5 button.
 REM
-REM   2. Auto-update: waits until every Revit is CLOSED, then brings the
-REM      SAA_T5 folder up to date from GitHub. The next Revit start loads
-REM      the new version. Files changed on this PC are never overwritten:
-REM      if the update would touch them it is left for the Update SAA_T5
-REM      button.
-REM
-REM What happened is written to %LOCALAPPDATA%\SAA_T5\
-REM   checkin_status.txt   and   auto_update.txt
-REM Switch off on one PC with an empty file in that folder:
-REM   no_checkin.txt   /   no_auto_update.txt
+REM What happened is written to %LOCALAPPDATA%\SAA_T5\auto_update.txt
+REM Switch off on one PC with an empty file in that folder: no_auto_update.txt
+REM (The team check-in is separate: lib\checkin.bat.)
 setlocal enableextensions
 
 set "EXT=%~1"
 set "WORK=%LOCALAPPDATA%\SAA_T5"
 set "LOCK=%WORK%\background.lock"
-set "CHECKIN=%WORK%\checkin"
-set "CSTATUS=%WORK%\checkin_status.txt"
 set "LOG=%WORK%\auto_update.txt"
-set "TEAM1=\\sjgroup.local\BUShared\SAA_Temp\SG_Projs3\S19003T5AB - Terminal 5AB\06 BIM\07-RESOURCES\BIM Standards & Guidelines\SAA_T5 Users"
-set "TEAM2=S:\SAA_Temp\SG_Projs3\S19003T5AB - Terminal 5AB\06 BIM\07-RESOURCES\BIM Standards & Guidelines\SAA_T5 Users"
 set "BRANCH=master"
 set "REPO_URL=https://github.com/jiamingtan0122/SAA_T5.extension.git"
-set "TEAM="
 set "RESULT="
 set "LOCAL="
 set "REMOTE="
@@ -43,26 +31,7 @@ REM one helper at a time (mkdir fails if another one is already running)
 mkdir "%LOCK%" 2>nul
 if errorlevel 1 exit /b 0
 
-REM ------------------------------------------------------------ 1. CHECK-IN
-if not exist "%CHECKIN%\*.json" goto :update
-if exist "%TEAM1%\" set "TEAM=%TEAM1%"
-if not defined TEAM if exist "%TEAM2%\" set "TEAM=%TEAM2%"
-if not defined TEAM goto :checkin_skip
-copy /y "%CHECKIN%\*.json" "%TEAM%\" >nul 2>nul
-if errorlevel 1 goto :checkin_fail
-> "%CSTATUS%" echo %DATE% %TIME:~0,5% - checked in to the shared folder
-goto :update
-
-:checkin_skip
-> "%CSTATUS%" echo %DATE% %TIME:~0,5% - shared folder not reachable, skipped
-goto :update
-
-:checkin_fail
-> "%CSTATUS%" echo %DATE% %TIME:~0,5% - could not write to the shared folder
-goto :update
-
-REM ---------------------------------------------------------- 2. AUTO-UPDATE
-:update
+REM ------------------------------------------------------------ AUTO-UPDATE
 if not exist "%EXT%\.git" goto :end
 if exist "%WORK%\no_auto_update.txt" goto :end
 

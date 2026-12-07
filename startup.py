@@ -416,68 +416,79 @@ except Exception:
 
 
 # ---------------------------------------------------------------------------
-# Background helper (lib\background.bat), started hidden once per Revit
-# session. Revit never waits for it, and nothing here uses the network from
-# inside Revit:
-#   - check-in: the helper copies this PC's small record to the shared
-#     "SAA_T5 Users" folder, only if the office network can be reached
-#     (see lib\saa_team.py). Off the network / VPN it is skipped.
-#   - auto-update: once Revit is closed, the helper brings this folder up to
-#     date from GitHub, so the next Revit start loads the new version.
+# Two hidden helpers. Revit never waits for them, and nothing here uses the
+# network from inside Revit.
+#   lib\checkin.bat     at every pyRevit load: copies this PC's small record
+#                       to the shared "SAA_T5 Users" folder, only if the
+#                       office network can be reached (see lib\saa_team.py).
+#                       Off the network / VPN it is skipped.
+#   lib\background.bat  once per Revit session: when Revit is closed it
+#                       brings this folder up to date from GitHub, so the
+#                       next Revit start loads the new version.
 # ---------------------------------------------------------------------------
-def start_background_helper():
-    if os.environ.get("SJ_UNATTENDED_JOB"):
+def _run_hidden(bat_name, argument=None):
+    """Copy a helper from lib\\ to %LOCALAPPDATA%\\SAA_T5 and start the copy
+    hidden (so that updating this folder never rewrites a running file)."""
+    import clr
+    clr.AddReference("System")
+    from System.Diagnostics import Process, ProcessStartInfo
+    source = os.path.join(LIB_DIR, bat_name)
+    if not os.path.isfile(source):
         return
-    bat = os.path.join(LIB_DIR, "background.bat")
-    if not os.path.isfile(bat):
-        return
-    try:
-        import clr
-        clr.AddReference("System")
-        from System import AppDomain
-        from System.Diagnostics import Process, ProcessStartInfo
-    except ImportError:
-        return
-    key = "SAA_T5.BackgroundHelper.Started"
-    if AppDomain.CurrentDomain.GetData(key):
-        return      # pyRevit reload: this session's helper is already running
-    AppDomain.CurrentDomain.SetData(key, True)
-
     work = os.path.join(LOCAL_APPDATA, "SAA_T5")
     if not os.path.isdir(work):
         os.makedirs(work)
-
-    # this PC's record, written on this PC only (the helper copies it)
+    copy = os.path.join(work, bat_name)
     try:
-        import sys
-        if LIB_DIR not in sys.path:
-            sys.path.append(LIB_DIR)
-        import saa_team
-        revit_version = pyrevit_version = revit_user = ""
-        try:
-            from pyrevit import HOST_APP
-            revit_version = HOST_APP.version
-        except Exception:
-            pass
-        try:
-            from pyrevit.versionmgr import get_pyrevit_version
-            pyrevit_version = get_pyrevit_version().get_formatted()
-        except Exception:
-            pass
-        try:
-            # the Revit (Autodesk) username, as shown in Revit's options
-            from pyrevit import HOST_APP
-            revit_user = HOST_APP.username or ""
-        except Exception:
-            pass
-        saa_team.write_local_record(revit_version, pyrevit_version,
-                                    revit_user)
+        shutil.copyfile(source, copy)
+    except Exception:
+        if not os.path.isfile(copy):
+            return      # in use by a running helper and no earlier copy
+    if argument:
+        args = '/c ""{}" "{}""'.format(copy, argument)
+    else:
+        args = '/c ""{}""'.format(copy)
+    psi = ProcessStartInfo("cmd.exe", args)
+    psi.UseShellExecute = False
+    psi.CreateNoWindow = True
+    Process.Start(psi)
+
+
+def team_check_in():
+    """Write this PC's record (on this PC only) and let the helper copy it."""
+    import sys
+    if LIB_DIR not in sys.path:
+        sys.path.append(LIB_DIR)
+    import saa_team
+    revit_version = pyrevit_version = revit_user = ""
+    try:
+        from pyrevit import HOST_APP
+        revit_version = HOST_APP.version
+        # the Revit (Autodesk) username, as shown in Revit's options
+        revit_user = HOST_APP.username or ""
     except Exception:
         pass
+    try:
+        from pyrevit.versionmgr import get_pyrevit_version
+        pyrevit_version = get_pyrevit_version().get_formatted()
+    except Exception:
+        pass
+    if saa_team.write_local_record(revit_version, pyrevit_version, revit_user):
+        _run_hidden("checkin.bat")
 
+
+def start_auto_update():
+    """Once per Revit session (not again on a pyRevit reload)."""
+    import clr
+    clr.AddReference("System")
+    from System import AppDomain
+    key = "SAA_T5.AutoUpdate.Started"
+    if AppDomain.CurrentDomain.GetData(key):
+        return
+    AppDomain.CurrentDomain.SetData(key, True)
     # a lock not touched for 5 minutes was left by a helper that was killed
     # (PC switched off); a running helper touches it every few seconds
-    lock = os.path.join(work, "background.lock")
+    lock = os.path.join(LOCAL_APPDATA, "SAA_T5", "background.lock")
     try:
         if os.path.isdir(lock):
             newest = os.path.getmtime(lock)
@@ -488,20 +499,18 @@ def start_background_helper():
                 shutil.rmtree(lock, True)
     except Exception:
         pass
-
-    # run a copy, so that updating this folder never rewrites the running file
-    copy = os.path.join(work, "background.bat")
-    shutil.copyfile(bat, copy)
-    psi = ProcessStartInfo("cmd.exe", '/c ""{}" "{}""'.format(copy, EXT_DIR))
-    psi.UseShellExecute = False
-    psi.CreateNoWindow = True
-    Process.Start(psi)
+    _run_hidden("background.bat", EXT_DIR)
 
 
-try:
-    start_background_helper()
-except Exception:
-    pass
+if not os.environ.get("SJ_UNATTENDED_JOB"):
+    try:
+        team_check_in()
+    except Exception:
+        pass
+    try:
+        start_auto_update()
+    except Exception:
+        pass
 
 # ---------------------------------------------------------------------------
 stamp = time.strftime("%Y-%m-%d %H:%M:%S")

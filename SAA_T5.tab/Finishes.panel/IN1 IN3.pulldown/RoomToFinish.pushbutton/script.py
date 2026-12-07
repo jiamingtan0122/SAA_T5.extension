@@ -4,57 +4,85 @@ __author__ = "JM"
 __doc__ = """Version = 1.16
 Date    = 24.08.2026
 Description:
-Generates Floor Finishes from selected Rooms, using each Room's
-'Floor Finish' parameter to resolve which Floor Type to use.
+Creates Floor Finishes in the selected Rooms. The Floor Type comes
+from each Room's 'Floor Finish' parameter (e.g. "CPT-01" uses the
+Floor Type whose name starts with CPT-01).
 
-- Step 1: Click the button. You'll be prompted twice:
-    a) Pick Room(s) in the CURRENT model (click Finish, or Cancel to skip).
-    b) Pick Room(s) in LINKED model(s) (click Finish, or Cancel to skip).
-  (Split into two passes because Revit's API can only pick into a link
-  via a dedicated linked-element pick mode - it can't mix host and
-  linked picking in a single pass.)
-- Step 2: Enter Height Offset (mm) - default 0mm.
-- Logic:
-    - A Room is SKIPPED if:
-        - it is unbound/unplaced (Area = 0)
-        - 'FOH BOH' parameter contains "FOH"
-        - 'GIFA Key' parameter contains "NON GIFA"
-        - 'GIFA Key' parameter contains "TOILET"
-    - Reads 'Floor Finish' text parameter on each remaining Room
-      (e.g. "CPT-01").
-    - Finds Floor Types whose name starts with that code.
-        - 1 match  -> used automatically.
-        - >1 match -> asks once per unique code, then reuses the choice
-                      for every other room sharing that code.
-        - 0 match  -> room is skipped and reported at the end.
-    - Boundary geometry tries three tiers in order: NATIVE (Revit's own
-      segments, zero processing - matches proven community Room-to-Floor
-      tooling), then SNAPPED (native segments with only genuinely small
-      gaps individually corrected, e.g. at a movement joint between two
-      linked models - everything else, including arcs, stays untouched),
-      then TESSELLATED-FALLBACK (full point reconstruction) only as a last
-      resort. The fallback's floor is SKIPPED entirely (not created) if
-      its area disagrees with the Room's own Area by more than 15% - a
-      distorted automatic floor is worse than none. If ALL THREE tiers
-      fail at the normal 'Finish' boundary location (this always happens
-      for a Curtain Wall side, since curtain walls have no layers to
-      compute a finish face from), the whole pipeline is retried at
-      'Center' location, which works for any wall type. The Result
-      column shows which tier/location succeeded for every created floor
-      (' @Center' suffix marks a Center-location result).
-    - Target Level = the Room's own Level.
-    - Floor is created as STRUCTURAL (Structural checkbox ticked). Confirmed
-      after creation by checking/forcing the 'Structural' parameter.
-    - Writes the Room Name into the Floor's 'SAA_Floor-Room' parameter
-      (if that parameter exists on the Floor).
-    - Every selected room (skipped or created) is printed in ONE table
-      in the output window, with its raw parameter values and outcome,
-      so 'no floors created' always comes with a reason per room.
-    - Each created Floor's actual area is compared to the Room's own
-      Area parameter; a >5% mismatch is flagged inline in the Result
-      column (usually means a room-bounding wall - often in a linked
-      model - wasn't recognized, so the Room/floor shape bled past it).
+- Skips rooms that are unplaced, FOH ('FOH BOH'), NON GIFA or
+  TOILET ('GIFA Key').
+- More than one matching type: asks once per code.
+  No matching type: the room is skipped.
+- The floor goes on the Room's own Level, is created as Structural,
+  and the Room Name is written to its 'SAA_Floor-Room' parameter.
+- A table at the end lists every room with its result, and flags a
+  floor whose area differs from the Room's by more than 5%.
+
+How-to:
+-> Click the button
+-> Pick Room(s) in THIS model, then Finish (or Cancel to skip)
+-> Pick Room(s) in LINKED models, then Finish (or Cancel to skip)
+-> Enter Height Offset (mm), default 0
+
+Full notes are kept in this button's script, below the description.
 """
+
+# ---------------------------------------------------------------------
+# FULL NOTES (the long description, kept here for reference)
+# ---------------------------------------------------------------------
+# Version = 1.16
+# Date    = 24.08.2026
+# Description:
+# Generates Floor Finishes from selected Rooms, using each Room's
+# 'Floor Finish' parameter to resolve which Floor Type to use.
+#
+# - Step 1: Click the button. You'll be prompted twice:
+#     a) Pick Room(s) in the CURRENT model (click Finish, or Cancel to skip).
+#     b) Pick Room(s) in LINKED model(s) (click Finish, or Cancel to skip).
+#   (Split into two passes because Revit's API can only pick into a link
+#   via a dedicated linked-element pick mode - it can't mix host and
+#   linked picking in a single pass.)
+# - Step 2: Enter Height Offset (mm) - default 0mm.
+# - Logic:
+#     - A Room is SKIPPED if:
+#         - it is unbound/unplaced (Area = 0)
+#         - 'FOH BOH' parameter contains "FOH"
+#         - 'GIFA Key' parameter contains "NON GIFA"
+#         - 'GIFA Key' parameter contains "TOILET"
+#     - Reads 'Floor Finish' text parameter on each remaining Room
+#       (e.g. "CPT-01").
+#     - Finds Floor Types whose name starts with that code.
+#         - 1 match  -> used automatically.
+#         - >1 match -> asks once per unique code, then reuses the choice
+#                       for every other room sharing that code.
+#         - 0 match  -> room is skipped and reported at the end.
+#     - Boundary geometry tries three tiers in order: NATIVE (Revit's own
+#       segments, zero processing - matches proven community Room-to-Floor
+#       tooling), then SNAPPED (native segments with only genuinely small
+#       gaps individually corrected, e.g. at a movement joint between two
+#       linked models - everything else, including arcs, stays untouched),
+#       then TESSELLATED-FALLBACK (full point reconstruction) only as a last
+#       resort. The fallback's floor is SKIPPED entirely (not created) if
+#       its area disagrees with the Room's own Area by more than 15% - a
+#       distorted automatic floor is worse than none. If ALL THREE tiers
+#       fail at the normal 'Finish' boundary location (this always happens
+#       for a Curtain Wall side, since curtain walls have no layers to
+#       compute a finish face from), the whole pipeline is retried at
+#       'Center' location, which works for any wall type. The Result
+#       column shows which tier/location succeeded for every created floor
+#       (' @Center' suffix marks a Center-location result).
+#     - Target Level = the Room's own Level.
+#     - Floor is created as STRUCTURAL (Structural checkbox ticked). Confirmed
+#       after creation by checking/forcing the 'Structural' parameter.
+#     - Writes the Room Name into the Floor's 'SAA_Floor-Room' parameter
+#       (if that parameter exists on the Floor).
+#     - Every selected room (skipped or created) is printed in ONE table
+#       in the output window, with its raw parameter values and outcome,
+#       so 'no floors created' always comes with a reason per room.
+#     - Each created Floor's actual area is compared to the Room's own
+#       Area parameter; a >5% mismatch is flagged inline in the Result
+#       column (usually means a room-bounding wall - often in a linked
+#       model - wasn't recognized, so the Room/floor shape bled past it).
+# ---------------------------------------------------------------------
 
 from Autodesk.Revit.DB import (
     BuiltInCategory, BuiltInParameter, ElementId, RevitLinkInstance,

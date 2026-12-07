@@ -4,62 +4,90 @@ __author__ = "JM"
 __doc__ = """Version = 1.1
 Date    = 31.08.2026
 Description:
-Generates Ceilings from selected Rooms, using each Room's
-'Ceiling Finish' parameter to resolve which Ceiling Type to use.
+Creates Ceilings in the selected Rooms. The Ceiling Type comes from
+each Room's 'Ceiling Finish' parameter (e.g. "CPT-01" uses the
+Ceiling Type whose name starts with CPT-01).
 
-- Step 1: Click the button. You'll be prompted twice:
-    a) Pick Room(s) in the CURRENT model (click Finish, or Cancel to skip).
-    b) Pick Room(s) in LINKED model(s) (click Finish, or Cancel to skip).
-  (Split into two passes because Revit's API can only pick into a link
-  via a dedicated linked-element pick mode - it can't mix host and
-  linked picking in a single pass.)
-- Step 2: Enter Height Offset (mm) - default 2400mm.
-- Logic:
-    - A Room is SKIPPED if:
-        - it is unbound/unplaced (Area = 0)
-        - 'FOH BOH' parameter contains "FOH"
-        - 'GIFA Key' parameter contains "NON GIFA"
-        - 'GIFA Key' parameter contains "TOILET"
-    - Reads 'Ceiling Finish' text parameter on each remaining Room
-      (e.g. "CPT-01"). A code of "PNT-09" (paint finish - no physical
-      ceiling needed) is SKIPPED.
-    - Finds Ceiling Types whose name starts with that code.
-        - 1 match  -> used automatically.
-        - >1 match -> asks once per unique code, then reuses the choice
-                      for every other room sharing that code.
-        - 0 match  -> room is skipped and reported at the end.
-    - Boundary geometry tries three tiers in order: NATIVE (Revit's own
-      segments, zero processing - matches proven community Room-to-Floor
-      tooling), then SNAPPED (native segments with only genuinely small
-      gaps individually corrected, e.g. at a movement joint between two
-      linked models - everything else, including arcs, stays untouched),
-      then TESSELLATED-FALLBACK (full point reconstruction) only as a last
-      resort. The fallback's ceiling is SKIPPED entirely (not created) if
-      its area disagrees with the Room's own Area by more than 15% - a
-      distorted automatic ceiling is worse than none. If ALL THREE tiers
-      fail at the normal 'Finish' boundary location (this always happens
-      for a Curtain Wall side, since curtain walls have no layers to
-      compute a finish face from), the whole pipeline is retried at
-      'Center' location, which works for any wall type. The Result
-      column shows which tier/location succeeded for every created ceiling
-      (' @Center' suffix marks a Center-location result).
-    - Target Level = the Room's own Level. Height Offset From Level
-      defaults to 2400mm (typical suspended ceiling height).
-    - Writes the Room Name into the Ceiling's 'SAA_Ceiling-Room' parameter
-      (if that parameter exists on the Ceiling).
-    - Every selected room (skipped or created) is printed in ONE table
-      in the output window, with its raw parameter values and outcome,
-      so 'no ceilings created' always comes with a reason per room.
-    - Each created Ceiling's actual area is compared to the Room's own
-      Area parameter; a >5% mismatch is flagged inline in the Result
-      column (usually means a room-bounding wall - often in a linked
-      model - wasn't recognized, so the Room/ceiling shape bled past it).
+- Skips rooms that are unplaced, FOH ('FOH BOH'), NON GIFA or
+  TOILET ('GIFA Key'), and the paint code PNT-09.
+- More than one matching type: asks once per code.
+  No matching type: the room is skipped.
+- The ceiling goes on the Room's own Level, and the Room Name is
+  written to its 'SAA_Ceiling-Room' parameter.
+- A table at the end lists every room with its result, and flags a
+  ceiling whose area differs from the Room's by more than 5%.
 
-NOTE: assumes a 'Ceiling Finish' room parameter and a 'SAA_Ceiling-Room'
-Ceiling parameter, mirroring the naming used in the companion Room To
-Finish (floors) tool. Adjust CEILING_FINISH_PARAM_NAME / SAA_CEILING_ROOM_PARAM_NAME
-below if your actual parameter names differ.
+How-to:
+-> Click the button
+-> Pick Room(s) in THIS model, then Finish (or Cancel to skip)
+-> Pick Room(s) in LINKED models, then Finish (or Cancel to skip)
+-> Enter Height Offset (mm), default 2400
+
+Full notes are kept in this button's script, below the description.
 """
+
+# ---------------------------------------------------------------------
+# FULL NOTES (the long description, kept here for reference)
+# ---------------------------------------------------------------------
+# Version = 1.1
+# Date    = 31.08.2026
+# Description:
+# Generates Ceilings from selected Rooms, using each Room's
+# 'Ceiling Finish' parameter to resolve which Ceiling Type to use.
+#
+# - Step 1: Click the button. You'll be prompted twice:
+#     a) Pick Room(s) in the CURRENT model (click Finish, or Cancel to skip).
+#     b) Pick Room(s) in LINKED model(s) (click Finish, or Cancel to skip).
+#   (Split into two passes because Revit's API can only pick into a link
+#   via a dedicated linked-element pick mode - it can't mix host and
+#   linked picking in a single pass.)
+# - Step 2: Enter Height Offset (mm) - default 2400mm.
+# - Logic:
+#     - A Room is SKIPPED if:
+#         - it is unbound/unplaced (Area = 0)
+#         - 'FOH BOH' parameter contains "FOH"
+#         - 'GIFA Key' parameter contains "NON GIFA"
+#         - 'GIFA Key' parameter contains "TOILET"
+#     - Reads 'Ceiling Finish' text parameter on each remaining Room
+#       (e.g. "CPT-01"). A code of "PNT-09" (paint finish - no physical
+#       ceiling needed) is SKIPPED.
+#     - Finds Ceiling Types whose name starts with that code.
+#         - 1 match  -> used automatically.
+#         - >1 match -> asks once per unique code, then reuses the choice
+#                       for every other room sharing that code.
+#         - 0 match  -> room is skipped and reported at the end.
+#     - Boundary geometry tries three tiers in order: NATIVE (Revit's own
+#       segments, zero processing - matches proven community Room-to-Floor
+#       tooling), then SNAPPED (native segments with only genuinely small
+#       gaps individually corrected, e.g. at a movement joint between two
+#       linked models - everything else, including arcs, stays untouched),
+#       then TESSELLATED-FALLBACK (full point reconstruction) only as a last
+#       resort. The fallback's ceiling is SKIPPED entirely (not created) if
+#       its area disagrees with the Room's own Area by more than 15% - a
+#       distorted automatic ceiling is worse than none. If ALL THREE tiers
+#       fail at the normal 'Finish' boundary location (this always happens
+#       for a Curtain Wall side, since curtain walls have no layers to
+#       compute a finish face from), the whole pipeline is retried at
+#       'Center' location, which works for any wall type. The Result
+#       column shows which tier/location succeeded for every created ceiling
+#       (' @Center' suffix marks a Center-location result).
+#     - Target Level = the Room's own Level. Height Offset From Level
+#       defaults to 2400mm (typical suspended ceiling height).
+#     - Writes the Room Name into the Ceiling's 'SAA_Ceiling-Room' parameter
+#       (if that parameter exists on the Ceiling).
+#     - Every selected room (skipped or created) is printed in ONE table
+#       in the output window, with its raw parameter values and outcome,
+#       so 'no ceilings created' always comes with a reason per room.
+#     - Each created Ceiling's actual area is compared to the Room's own
+#       Area parameter; a >5% mismatch is flagged inline in the Result
+#       column (usually means a room-bounding wall - often in a linked
+#       model - wasn't recognized, so the Room/ceiling shape bled past it).
+#
+# NOTE: assumes a 'Ceiling Finish' room parameter and a 'SAA_Ceiling-Room'
+# Ceiling parameter, mirroring the naming used in the companion Room To
+# Finish (floors) tool. Adjust CEILING_FINISH_PARAM_NAME / SAA_CEILING_ROOM_PARAM_NAME
+# below if your actual parameter names differ.
+# ---------------------------------------------------------------------
 
 from Autodesk.Revit.DB import (
     BuiltInCategory, BuiltInParameter, ElementId, RevitLinkInstance,

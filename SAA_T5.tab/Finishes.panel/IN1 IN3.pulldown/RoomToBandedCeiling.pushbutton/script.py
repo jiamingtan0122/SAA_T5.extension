@@ -4,75 +4,104 @@ __author__ = "JM"
 __doc__ = """Version = 4.11
 Date    = 24.08.2026
 Description:
-Generates a TWO-PART ceiling from selected Room(s):
-  1) A perimeter "ring" ceiling (default type match: 'GWB-01') - everything
-     that is NOT a full 600x600 tile.
-  2) A middle ceiling (default type match: 'ACS-02') built ONLY from
-     600x600 cells that fit ENTIRELY inside the room boundary.
+Creates a TWO-PART ceiling in the selected Room(s), with no cut tiles:
+  1) Middle ceiling (default type 'ACS-02'): only full 600x600 tiles
+     that fit entirely inside the room.
+  2) Perimeter ring (default type 'GWB-01'): everything else.
 
-This guarantees zero cut tiles: the room is rasterised into a 600x600
-grid (primary axis = the picked wall's direction, grid PHASE anchored to
-that wall's own start point - every room processed with the same picked
-wall shares identical grid lines, so adjacent rooms/spaces line up
-seamlessly, including where they're split by an invisible room
-separation line rather than an actual wall). The picked wall's direction
-is used for EVERY room in the run, even one whose own walls sit at a
-different rotation - your wall pick is authoritative and is not
-silently overridden. If a room's own walls genuinely don't line up with
-the picked wall, expect more tiles to fail the clearance test near its
-edges (a real geometric consequence of the mismatch, not a bug) - pick a
-wall that belongs to that room if you want its grid self-contained
-instead of following a neighbour's reference. Any cell that would be clipped by a wall - including a diagonal wall that a simple
-perpendicular offset can't fully clear - is dropped and its area becomes
-part of the GWB-01 ring instead. On top of that, every kept cell must
-also have at least 300mm of clearance to the wall on each of its 4
-sides - so if the natural leftover margin is thinner than that (e.g.
-111mm), the whole outer row/column of tiles is dropped too, pushing the
-margin up rather than leaving a too-thin sliver. The kept cells are
-merged into one boundary, so the ring can end up wide in some spots
-(e.g. a corner cut off by a diagonal wall) and narrow in others - that is
-expected and matches the intent (all internal boxes fully 600x600, ring
-generally 300-500mm, wider only where geometry forces it). If a room has
-more than one disconnected pocket of full tiles (e.g. a small alcove
-separate from the main field), EACH pocket gets its own ACS-02 ceiling -
-not just the largest one.
+- The tile grid follows the wall you pick (its direction and
+  position), so rooms run with the same wall share one grid.
+- Every tile keeps at least 300mm to the walls. Columns stay as
+  holes, and tiles touching a column go to the ring.
+- A selected room that sits inside another selected room is cut out
+  of the bigger one.
+- Rooms with curved walls are skipped and reported.
 
-COLUMNS: any interior obstruction the room boundary reports (typically a
-room-bounding column) keeps its own footprint as a genuine hole in both
-ceilings - no ceiling finish sits on top of the column, same as before.
-On top of that, any 600x600 cell that TOUCHES or is cut by that column is
-now also excluded from ACS-02, so the tiles immediately around a column
-become part of the GWB-01 ring instead of a cut tile hugging the column.
+How-to:
+-> Select Room(s)
+-> Click the button, then pick the wall that sets the grid
+   (host or linked, curtain walls too)
+-> Confirm the ring and middle Ceiling Types
+-> Enter Height Offset (mm)
 
-ROOM-IN-ROOM: if two SELECTED rooms overlap - e.g. a small partition
-room from one linked model sitting inside a big room from a different
-linked model - the smaller room's footprint is automatically treated as
-an extra hole in the bigger room's ceilings, so the bigger room's
-GWB-01/ACS-02 doesn't overlap the smaller room's own independently
-generated ceiling. Both rooms must be in the current selection for this
-to trigger; it's detected by geometry (most of the smaller room's
-boundary falling inside the bigger one), not by name or link source.
-
-- Step 1: Select Room(s).
-- Step 2: Pick a wall (host or linked, including curtain walls - click
-  the panel or mullion and it resolves back to the parent wall) - its
-  direction AND position set the tile grid for every room in this run,
-  so pick the same wall across a run whenever adjacent rooms need to
-  share one continuous grid.
-- Step 3: Confirm/select GWB-01 (ring) and ACS-02 (middle) Ceiling Types.
-- Step 4: Enter Height Offset (mm) - applied to both ceilings.
-
-ASSUMPTION TO VERIFY: grid phase is anchored to the picked wall's own
-start point (grid lines fall on exact multiples of 600mm from it), not
-centred per room. If your actual reflected ceiling grid is set from a
-different reference point, the kept-cell positions will be offset from
-what's actually on the drawing.
-
-LIMITATION: needs a room boundary made of straight (Line) segments - a
-room with curved walls will be skipped and reported. Gaps between
-boundary segments (common along curtain walls, one segment per mullion
-bay) are now bridged automatically, not just at the loop's start/end.
+Full notes are kept in this button's script, below the description.
 """
+
+# ---------------------------------------------------------------------
+# FULL NOTES (the long description, kept here for reference)
+# ---------------------------------------------------------------------
+# Version = 4.11
+# Date    = 24.08.2026
+# Description:
+# Generates a TWO-PART ceiling from selected Room(s):
+#   1) A perimeter "ring" ceiling (default type match: 'GWB-01') - everything
+#      that is NOT a full 600x600 tile.
+#   2) A middle ceiling (default type match: 'ACS-02') built ONLY from
+#      600x600 cells that fit ENTIRELY inside the room boundary.
+#
+# This guarantees zero cut tiles: the room is rasterised into a 600x600
+# grid (primary axis = the picked wall's direction, grid PHASE anchored to
+# that wall's own start point - every room processed with the same picked
+# wall shares identical grid lines, so adjacent rooms/spaces line up
+# seamlessly, including where they're split by an invisible room
+# separation line rather than an actual wall). The picked wall's direction
+# is used for EVERY room in the run, even one whose own walls sit at a
+# different rotation - your wall pick is authoritative and is not
+# silently overridden. If a room's own walls genuinely don't line up with
+# the picked wall, expect more tiles to fail the clearance test near its
+# edges (a real geometric consequence of the mismatch, not a bug) - pick a
+# wall that belongs to that room if you want its grid self-contained
+# instead of following a neighbour's reference. Any cell that would be clipped by a wall - including a diagonal wall that a simple
+# perpendicular offset can't fully clear - is dropped and its area becomes
+# part of the GWB-01 ring instead. On top of that, every kept cell must
+# also have at least 300mm of clearance to the wall on each of its 4
+# sides - so if the natural leftover margin is thinner than that (e.g.
+# 111mm), the whole outer row/column of tiles is dropped too, pushing the
+# margin up rather than leaving a too-thin sliver. The kept cells are
+# merged into one boundary, so the ring can end up wide in some spots
+# (e.g. a corner cut off by a diagonal wall) and narrow in others - that is
+# expected and matches the intent (all internal boxes fully 600x600, ring
+# generally 300-500mm, wider only where geometry forces it). If a room has
+# more than one disconnected pocket of full tiles (e.g. a small alcove
+# separate from the main field), EACH pocket gets its own ACS-02 ceiling -
+# not just the largest one.
+#
+# COLUMNS: any interior obstruction the room boundary reports (typically a
+# room-bounding column) keeps its own footprint as a genuine hole in both
+# ceilings - no ceiling finish sits on top of the column, same as before.
+# On top of that, any 600x600 cell that TOUCHES or is cut by that column is
+# now also excluded from ACS-02, so the tiles immediately around a column
+# become part of the GWB-01 ring instead of a cut tile hugging the column.
+#
+# ROOM-IN-ROOM: if two SELECTED rooms overlap - e.g. a small partition
+# room from one linked model sitting inside a big room from a different
+# linked model - the smaller room's footprint is automatically treated as
+# an extra hole in the bigger room's ceilings, so the bigger room's
+# GWB-01/ACS-02 doesn't overlap the smaller room's own independently
+# generated ceiling. Both rooms must be in the current selection for this
+# to trigger; it's detected by geometry (most of the smaller room's
+# boundary falling inside the bigger one), not by name or link source.
+#
+# - Step 1: Select Room(s).
+# - Step 2: Pick a wall (host or linked, including curtain walls - click
+#   the panel or mullion and it resolves back to the parent wall) - its
+#   direction AND position set the tile grid for every room in this run,
+#   so pick the same wall across a run whenever adjacent rooms need to
+#   share one continuous grid.
+# - Step 3: Confirm/select GWB-01 (ring) and ACS-02 (middle) Ceiling Types.
+# - Step 4: Enter Height Offset (mm) - applied to both ceilings.
+#
+# ASSUMPTION TO VERIFY: grid phase is anchored to the picked wall's own
+# start point (grid lines fall on exact multiples of 600mm from it), not
+# centred per room. If your actual reflected ceiling grid is set from a
+# different reference point, the kept-cell positions will be offset from
+# what's actually on the drawing.
+#
+# LIMITATION: needs a room boundary made of straight (Line) segments - a
+# room with curved walls will be skipped and reported. Gaps between
+# boundary segments (common along curtain walls, one segment per mullion
+# bay) are now bridged automatically, not just at the loop's start/end.
+# ---------------------------------------------------------------------
 
 import math
 from Autodesk.Revit.DB import (

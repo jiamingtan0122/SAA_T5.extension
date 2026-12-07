@@ -5,35 +5,54 @@ __doc__ = """Version = 5.0
 Date    = 2026-07-27
 
 Description:
-Click-through room parameter updater - sequence or match mode.
+Updates room parameters as you click rooms one by one. Three modes:
 
-Set up once, then click rooms one at a time in the model to apply
-the update. Three modes are available:
+- Rename by Sequence: writes "{prefix} {n}" (e.g. "FL 6", "FL 7"...)
+  into the parameters you choose, counting up with each click.
+- Match Parameter: choose the parameters, click ONE base room, then
+  every room you click gets the base room's values for them.
+- Match All Parameters (Exact): click ONE base room, then every
+  room you click gets ALL its writable parameters, except Number.
 
-- Rename by Sequence: choose a prefix, a start number, and one or more
-  target parameters. Each click writes "{prefix} {n}" (e.g. "FL 6",
-  "FL 7", "FL 8"...) into every selected target parameter
-  and advances the counter.
-
-- Match Parameter: choose ONE OR MORE parameters up front (e.g.
-  Name), then click ONE base room - that room's values for
-  each chosen parameter are captured once. Every room you click after
-  that has ALL of those SAME parameters set to their captured base
-  values - i.e. all clicked rooms are matched to the base room,
-  not to themselves.
-
-- Match All Parameters (Exact): click ONE base room. Every writable
-  parameter on that room is captured exactly (by storage type - text,
-  number, integer, or element/type reference), EXCEPT Number, which
-  is always left alone since it must stay unique per room. Every
-  room you click after that has all of those (non-Number)
-  parameters overwritten to match the base room exactly, the same
-  way Revit's native Match Type Properties works but for room
-  instance parameters.
-
-Either way, picking keeps going until Esc / right-click > Cancel is
-used to finish.
+Keep clicking. Press Esc (or right-click > Cancel) to finish.
 """
+
+# ---------------------------------------------------------------------
+# FULL NOTES (the long description, kept here for reference)
+# ---------------------------------------------------------------------
+# Version = 5.0
+# Date    = 2026-07-27
+#
+# Description:
+# Click-through room parameter updater - sequence or match mode.
+#
+# Set up once, then click rooms one at a time in the model to apply
+# the update. Three modes are available:
+#
+# - Rename by Sequence: choose a prefix, a start number, and one or more
+#   target parameters. Each click writes "{prefix} {n}" (e.g. "FL 6",
+#   "FL 7", "FL 8"...) into every selected target parameter
+#   and advances the counter.
+#
+# - Match Parameter: choose ONE OR MORE parameters up front (e.g.
+#   Name), then click ONE base room - that room's values for
+#   each chosen parameter are captured once. Every room you click after
+#   that has ALL of those SAME parameters set to their captured base
+#   values - i.e. all clicked rooms are matched to the base room,
+#   not to themselves.
+#
+# - Match All Parameters (Exact): click ONE base room. Every writable
+#   parameter on that room is captured exactly (by storage type - text,
+#   number, integer, or element/type reference), EXCEPT Number, which
+#   is always left alone since it must stay unique per room. Every
+#   room you click after that has all of those (non-Number)
+#   parameters overwritten to match the base room exactly, the same
+#   way Revit's native Match Type Properties works but for room
+#   instance parameters.
+#
+# Either way, picking keeps going until Esc / right-click > Cancel is
+# used to finish.
+# ---------------------------------------------------------------------
 
 import traceback
 

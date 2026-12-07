@@ -6,22 +6,16 @@ Date    = 04.12.2026
 _____________________________________________________________________
 Description:
 
-Copies the position of one viewport (the reference) or its title to
-the viewports on other sheets, so the whole set lines up.
+Copies the position of one viewport (the reference), or of its
+title, to the viewports on other sheets so the set lines up.
 
-Three modes:
+- Title - same position on sheet
+- Title - same offset from viewport
+- Viewport - same position on sheet
 
-- Title - same position on sheet: the title lands on the same spot
-  of the sheet as the reference title. Title line length is matched.
-- Title - same offset from viewport: the title sits at the same
-  distance from its own viewport as the reference title does.
-  Title line length is matched.
-- Viewport - same position on sheet: the viewport centre is moved to
-  the same spot of the sheet as the reference viewport.
-
-The two "same position on sheet" modes only touch sheets that have
-exactly ONE viewport (otherwise everything would be stacked on one
-spot). Those sheets are skipped and listed at the end.
+Both title modes also match the title line length. The two "same
+position on sheet" modes only change sheets with exactly ONE
+viewport; other sheets are skipped and listed.
 
 Needs Revit 2022 or later.
 _____________________________________________________________________
@@ -29,9 +23,7 @@ How-to:
 
 -> Open the sheet that looks right
 -> Click the button and pick the reference viewport
-   (or select that one viewport first)
--> Pick the mode
--> Select the sheets to fix
+-> Pick the mode, then select the sheets to fix
 -> Done
 _____________________________________________________________________
 """

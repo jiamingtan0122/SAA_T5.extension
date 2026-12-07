@@ -5,35 +5,54 @@ __doc__ = """Version = 2.0
 Date    = 2026-07-27
 
 Description:
-Click-through door parameter updater - sequence or match mode.
+Updates door parameters as you click doors one by one. Three modes:
 
-Set up once, then click doors one at a time in the model to apply
-the update. Three modes are available:
+- Rename by Sequence: writes "{prefix} {n}" (e.g. "D 6", "D 7"...)
+  into the parameters you choose, counting up with each click.
+- Match Parameter: choose the parameters, click ONE base door, then
+  every door you click gets the base door's values for them.
+- Match All Parameters (Exact): click ONE base door, then every
+  door you click gets ALL its writable parameters, except Mark.
 
-- Rename by Sequence: choose a prefix, a start number, and one or more
-  target parameters. Each click writes "{prefix} {n}" (e.g. "D 6",
-  "D 7", "D 8"...) into every selected target parameter
-  and advances the counter.
-
-- Match Parameter: choose ONE OR MORE parameters up front (e.g.
-  Comments), then click ONE base door - that door's values for
-  each chosen parameter are captured once. Every door you click after
-  that has ALL of those SAME parameters set to their captured base
-  values - i.e. all clicked doors are matched to the base door,
-  not to themselves.
-
-- Match All Parameters (Exact): click ONE base door. Every writable
-  parameter on that door is captured exactly (by storage type - text,
-  number, integer, or element/type reference), EXCEPT Mark, which
-  is always left alone since it must stay unique per door. Every
-  door you click after that has all of those (non-Mark)
-  parameters overwritten to match the base door exactly, the same
-  way Revit's native Match Type Properties works but for door
-  instance parameters.
-
-Either way, picking keeps going until Esc / right-click > Cancel is
-used to finish.
+Keep clicking. Press Esc (or right-click > Cancel) to finish.
 """
+
+# ---------------------------------------------------------------------
+# FULL NOTES (the long description, kept here for reference)
+# ---------------------------------------------------------------------
+# Version = 2.0
+# Date    = 2026-07-27
+#
+# Description:
+# Click-through door parameter updater - sequence or match mode.
+#
+# Set up once, then click doors one at a time in the model to apply
+# the update. Three modes are available:
+#
+# - Rename by Sequence: choose a prefix, a start number, and one or more
+#   target parameters. Each click writes "{prefix} {n}" (e.g. "D 6",
+#   "D 7", "D 8"...) into every selected target parameter
+#   and advances the counter.
+#
+# - Match Parameter: choose ONE OR MORE parameters up front (e.g.
+#   Comments), then click ONE base door - that door's values for
+#   each chosen parameter are captured once. Every door you click after
+#   that has ALL of those SAME parameters set to their captured base
+#   values - i.e. all clicked doors are matched to the base door,
+#   not to themselves.
+#
+# - Match All Parameters (Exact): click ONE base door. Every writable
+#   parameter on that door is captured exactly (by storage type - text,
+#   number, integer, or element/type reference), EXCEPT Mark, which
+#   is always left alone since it must stay unique per door. Every
+#   door you click after that has all of those (non-Mark)
+#   parameters overwritten to match the base door exactly, the same
+#   way Revit's native Match Type Properties works but for door
+#   instance parameters.
+#
+# Either way, picking keeps going until Esc / right-click > Cancel is
+# used to finish.
+# ---------------------------------------------------------------------
 
 import traceback
 

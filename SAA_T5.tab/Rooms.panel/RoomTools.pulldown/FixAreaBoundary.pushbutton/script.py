@@ -6,28 +6,21 @@ Date    = 13.04.2025
 _____________________________________________________________________
 Description:
 
-Select the area boundary lines forming a loop FIRST, then run.
+Fixes area boundary lines that will not close an area. It works on
+the selected lines only:
 
-Analyses the selected area separation lines only and:
+  1. Flattens them to the active view's level (lines at different
+     heights stop areas from bounding).
+  2. Reports gaps: open ends, with location and gap size.
+  3. Closes gaps up to 5mm.
+  4. Deletes duplicate (fully overlapping) lines.
+  5. Deletes zero-length lines (shorter than 1mm).
+_____________________________________________________________________
+How-to:
 
-  1. FLATTEN Z — projects all selected boundary lines to the exact
-     elevation of the active view's level. Lines at different Z
-     heights silently prevent areas from bounding — this fixes it.
-
-  2. DIAGNOSES gaps — finds endpoints that do not connect to any
-     other line within tolerance and reports location + gap size.
-
-  3. HEALS small gaps — if two endpoints are within the auto-heal
-     tolerance (default 5mm), extends one line to meet the other.
-
-  4. REMOVES duplicates — deletes boundary lines whose geometry
-     fully overlaps another line at the same location.
-
-  5. REMOVES zero-length lines — deletes degenerate segments
-     shorter than 1mm.
-
-IMPORTANT: Pre-select the boundary lines for a specific loop
-before running. The script only works on selected elements.
+-> Select the boundary lines of ONE loop
+-> Click the button
+-> Done
 _____________________________________________________________________
 """
 

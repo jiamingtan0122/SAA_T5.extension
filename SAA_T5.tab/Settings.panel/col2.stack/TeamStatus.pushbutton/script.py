@@ -7,9 +7,10 @@ Date    = 07.12.2026
 _____________________________________________________________________
 Description:
 
-Shows the T5 team's plugin status: who has SAA_T5 installed, on
-which PC, their SAA_T5 version and whether it is the latest, their
-SJ Apps version, and when they last started Revit.
+Shows the T5 team's plugin status: who has SAA_T5 installed (Windows
+login and Revit username), on which PC, their SAA_T5 version and
+whether it is the latest, their SJ Apps version, and when they last
+started Revit.
 
 How it works: after every Revit start, SAA_T5 copies one small file
 per user and PC into the shared "SAA_T5 Users" folder (beside the
@@ -18,8 +19,9 @@ skipped. This button reads that folder. People only appear after
 they have the 07.12.2026 version or later and have started Revit
 once on the office network.
 
-Only the login name, PC name and versions are recorded - nothing
-about models. To switch it off on one PC, create an empty file
+Only the login name, Revit username, PC name and versions are
+recorded - nothing about models. To switch it off on one PC, create
+an empty file
 %LOCALAPPDATA%\\SAA_T5\\no_checkin.txt
 _____________________________________________________________________
 How-to:
@@ -72,6 +74,7 @@ for r in records:
         no_sj += 1
     rows.append([
         r.get("user", ""),
+        r.get("revit_user", "") or "-",
         r.get("pc", ""),
         "{} ({})".format(date or "?", their_id or "?"),
         state,
@@ -91,8 +94,8 @@ output.print_md("Latest SAA_T5 version: ID {}. This PC: {} (ID {}). A PC shows "
 output.print_table(
     table_data=rows,
     title="SAA_T5 users (last Revit start first)",
-    columns=["User", "PC", "SAA_T5 version", "", "SJ Apps", "Revit",
-             "Last Revit start"])
+    columns=["User", "Revit username", "PC", "SAA_T5 version", "",
+             "SJ Apps", "Revit", "Last Revit start"])
 
 output.print_md("Someone missing? They have not updated SAA_T5 yet, or "
                 "have not started Revit on the office network since.")

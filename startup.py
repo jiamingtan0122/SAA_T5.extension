@@ -453,7 +453,7 @@ def start_background_helper():
         if LIB_DIR not in sys.path:
             sys.path.append(LIB_DIR)
         import saa_team
-        revit_version = pyrevit_version = ""
+        revit_version = pyrevit_version = revit_user = ""
         try:
             from pyrevit import HOST_APP
             revit_version = HOST_APP.version
@@ -464,7 +464,14 @@ def start_background_helper():
             pyrevit_version = get_pyrevit_version().get_formatted()
         except Exception:
             pass
-        saa_team.write_local_record(revit_version, pyrevit_version)
+        try:
+            # the Revit (Autodesk) username, as shown in Revit's options
+            from pyrevit import HOST_APP
+            revit_user = HOST_APP.username or ""
+        except Exception:
+            pass
+        saa_team.write_local_record(revit_version, pyrevit_version,
+                                    revit_user)
     except Exception:
         pass
 

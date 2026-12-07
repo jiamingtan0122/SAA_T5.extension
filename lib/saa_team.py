@@ -11,6 +11,7 @@ TEAM_DIRS - in the background, and only if that folder can be reached. Off
 the office network / VPN it is simply skipped.
 
     user / pc        Windows login name and PC name
+    revit_user       the Revit (Autodesk) username, as shown in Revit
     saa_t5_date      date of the SAA_T5 version on this PC
     saa_t5_id        its short ID (the same one Check Setup shows)
     sj_apps          SJ Apps version, or "" if SJ Apps is not installed
@@ -126,7 +127,7 @@ def last_status():
 # ---------------------------------------------------------------------------
 # Write this PC's record - LOCAL ONLY, never touches the network
 # ---------------------------------------------------------------------------
-def write_local_record(revit_version="", pyrevit_version=""):
+def write_local_record(revit_version="", pyrevit_version="", revit_user=""):
     """Write this user's record to CHECKIN_DIR for the background helper to
     copy. Never raises. Returns True if a record was written."""
     try:
@@ -146,6 +147,7 @@ def write_local_record(revit_version="", pyrevit_version=""):
         record = {
             "user": os.environ.get("USERNAME", ""),
             "pc": os.environ.get("COMPUTERNAME", ""),
+            "revit_user": str(revit_user or ""),
             "saa_t5_date": date,
             "saa_t5_id": commit,
             "sj_apps": sj_apps_version(),
